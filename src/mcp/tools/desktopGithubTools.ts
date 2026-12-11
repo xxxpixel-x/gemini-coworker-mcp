@@ -39,7 +39,8 @@ export function registerDesktopAndGithubTools(
     },
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: false,
     },
     requiredScope: (args) =>
@@ -78,6 +79,7 @@ export function registerDesktopAndGithubTools(
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
+      idempotentHint: true,
       openWorldHint: true,
     },
     requiredScope: 'read',
@@ -112,6 +114,7 @@ export function registerDesktopAndGithubTools(
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
     isExternalWriteGate: true,

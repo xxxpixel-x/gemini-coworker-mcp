@@ -64,7 +64,8 @@ export function registerWorkspaceTools(registry: McpToolRegistry, ctx: McpToolCo
     },
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: false,
     },
     requiredScope: (args) =>
@@ -232,6 +233,7 @@ export function registerWorkspaceTools(registry: McpToolRegistry, ctx: McpToolCo
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
+      idempotentHint: true,
       openWorldHint: false,
     },
     requiredScope: 'read',
@@ -313,7 +315,8 @@ export function registerWorkspaceTools(registry: McpToolRegistry, ctx: McpToolCo
     },
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: false,
     },
     requiredScope: 'write',

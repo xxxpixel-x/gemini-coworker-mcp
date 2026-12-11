@@ -29,7 +29,8 @@ export function registerExecAgentTools(registry: McpToolRegistry, ctx: McpToolCo
     },
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: false,
     },
     requiredScope: 'write',
@@ -91,7 +92,8 @@ export function registerExecAgentTools(registry: McpToolRegistry, ctx: McpToolCo
     },
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: false,
     },
     requiredScope: 'write',
@@ -139,6 +141,7 @@ export function registerExecAgentTools(registry: McpToolRegistry, ctx: McpToolCo
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
+      idempotentHint: true,
       openWorldHint: false,
     },
     requiredScope: (args) => (args.cancel ? 'write' : 'read'),

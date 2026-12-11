@@ -13,7 +13,7 @@ export function registerGeminiHubTools(registry: McpToolRegistry, ctx: McpToolCo
     inputSchema: { request_id: requestIdSchema.optional(), offset: z.number().int().nonnegative().optional(),
       cancel: z.boolean().optional() },
     requiredScope: args => args.cancel ? 'write' : 'read',
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, preserveAnnotations: true,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, preserveAnnotations: true,
     guard: desktopGuard(ctx, 'gemini_desktop_status'),
     handler: async (args, extra) => {
       if (!args.request_id) {
@@ -69,8 +69,9 @@ export function registerGeminiHubTools(registry: McpToolRegistry, ctx: McpToolCo
       limit: z.number().int().min(1).max(100).optional(),
     },
     annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
       openWorldHint: false,
     },
     requiredScope: (args) => (args.action === 'delete' ? 'write' : 'read'),
