@@ -231,6 +231,8 @@ Once the host has the `request_id`, you can talk about other things. A while lat
 
 `--gemini-only` exposes 5 Gemini tools; `--full` (the default) adds 9 local development tools, for 14 in total.
 
+Every tool declares `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint` in `tools/list`. Tools that can cancel, delete, or overwrite are marked as potentially destructive even when they also support queries. The gateway ignores the legacy `MCP_TRUST_SANDBOX_HINTS` setting, so hosts may ask for confirmation more often. OAuth scope checks still apply to each requested action.
+
 ### Gemini desktop tools
 
 | Tool | Purpose |

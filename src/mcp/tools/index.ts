@@ -10,9 +10,7 @@ import { registerWorkspaceTools } from './workspaceTools.js';
 export type { McpToolContext } from './context.js';
 
 export function buildToolRegistry(ctx: McpToolContext): McpToolRegistry {
-  const registry = new McpToolRegistry({
-    trustSandboxHints: ctx.config.trustSandboxHints,
-  });
+  const registry = new McpToolRegistry();
 
   if (ctx.config.toolProfile === 'full') {
     registerWorkspaceTools(registry, ctx);

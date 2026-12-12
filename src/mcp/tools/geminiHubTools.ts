@@ -13,7 +13,12 @@ export function registerGeminiHubTools(registry: McpToolRegistry, ctx: McpToolCo
     inputSchema: { request_id: requestIdSchema.optional(), offset: z.number().int().nonnegative().optional(),
       cancel: z.boolean().optional() },
     requiredScope: args => args.cancel ? 'write' : 'read',
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, preserveAnnotations: true,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     guard: desktopGuard(ctx, 'gemini_desktop_status'),
     handler: async (args, extra) => {
       if (!args.request_id) {
@@ -31,7 +36,8 @@ export function registerGeminiHubTools(registry: McpToolRegistry, ctx: McpToolCo
     inputSchema: { ...desktopTurnFields, message: z.string().min(1), title: z.string().optional(),
       system_instruction: z.string().optional(), workspace_slug: z.string().optional(),
       files: z.array(z.string().min(1)).max(20).optional() },
-    requiredScope: 'write', annotations: desktopAnnotations, preserveAnnotations: true,
+    requiredScope: 'write',
+    annotations: desktopAnnotations,
     guard: desktopGuard(ctx, 'gemini_chat'),
     handler: (args, extra) => runTurn(ctx, extra, 'gemini_chat', args, args.title || args.message,
       async send => {
@@ -46,7 +52,9 @@ export function registerGeminiHubTools(registry: McpToolRegistry, ctx: McpToolCo
     inputSchema: { ...desktopTurnFields, request_id: requestIdSchema, objective: z.string().min(1),
       workspace_slug: z.string().optional(), permissions: taskPermissions.optional(),
       return_immediately: z.boolean().optional().describe('Return a request ID without waiting for Gemini. Defaults to true on the isolated desktop.') },
-    requiredScope: 'write', annotations: { ...desktopAnnotations, destructiveHint: true }, preserveAnnotations: true,
+    requiredScope: 'write',
+    // The required request_id deduplicates retries even after the gateway restarts.
+    annotations: { ...desktopAnnotations, idempotentHint: true },
     guard: desktopGuard(ctx, 'gemini_run_task'),
     handler: (args, extra) => {
       if (args.permissions && !args.workspace_slug) throw new Error('Workspace permissions require workspace_slug.');

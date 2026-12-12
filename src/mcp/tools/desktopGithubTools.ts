@@ -41,7 +41,7 @@ export function registerDesktopAndGithubTools(
       readOnlyHint: false,
       destructiveHint: true,
       idempotentHint: false,
-      openWorldHint: false,
+      openWorldHint: true,
     },
     requiredScope: (args) =>
       ['system_info', 'clipboard_read', 'list_windows'].includes(args.action) ? 'read' : 'write',
@@ -117,7 +117,6 @@ export function registerDesktopAndGithubTools(
       idempotentHint: false,
       openWorldHint: true,
     },
-    isExternalWriteGate: true,
     requiredScope: 'write',
     guard: baseGuard('publish_changes'),
     handler: async (args) => {

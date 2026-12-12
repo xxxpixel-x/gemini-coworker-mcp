@@ -27,7 +27,6 @@ export interface AppConfig {
   databasePath: string;
   allowedWorkspaceRoots: string[];
   toolProfile: ToolProfile;
-  trustSandboxHints: boolean;
   inlineOutputMaxBytes: number;
   defaultAgentDriver: AgentDriverName;
   agentMaxDurationSec: number;

@@ -232,6 +232,8 @@ claude mcp add gemini-desktop -e GEMINI_DESKTOP_MODE=isolated -e DATA_DIR=C:/pat
 
 `--gemini-only` 暴露 5 个 Gemini 工具；`--full`（默认）再加 9 个本机研发工具，共 14 个。
 
+每个工具都在 `tools/list` 中声明 `readOnlyHint`、`destructiveHint`、`idempotentHint` 和 `openWorldHint`。只要工具支持取消、删除或覆盖，就按可能造成破坏的写操作标注。旧配置 `MCP_TRUST_SANDBOX_HINTS` 已失效，宿主可能会增加确认提示。OAuth 权限仍按本次调用的具体操作检查。
+
 ### Gemini 桌面工具
 
 | 工具 | 作用 |

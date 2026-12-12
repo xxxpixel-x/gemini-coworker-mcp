@@ -47,7 +47,8 @@ export function registerGeminiReviewTools(
         .describe('Specific question or concern for Gemini to address'),
       ...desktopTurnFields,
     },
-    annotations: desktopAnnotations, preserveAnnotations: true, requiredScope: 'write',
+    annotations: desktopAnnotations,
+    requiredScope: 'write',
     guard: desktopGuard(ctx, 'gemini_review'),
     handler: (args, extra) => runTurn(ctx, extra, 'gemini_review', args, args.focus || 'Code review',
       async send => {

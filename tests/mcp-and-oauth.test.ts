@@ -2,11 +2,35 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ListToolsResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createGatewayRuntime, type GatewayRuntime } from '../src/app.js';
 import { computeS256Challenge, hashPasswordScrypt } from '../src/auth/crypto.js';
 import { loadConfig } from '../src/config.js';
 import { runCommand } from '../src/utils/exec.js';
+
+const localRead = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const localChange = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
+const externalChange = { ...localChange, openWorldHint: true };
+const geminiTools = [
+  { name: 'gemini_review', annotations: externalChange },
+  { name: 'gemini_desktop_status', annotations: { ...localChange, idempotentHint: true } },
+  { name: 'gemini_chat', annotations: externalChange },
+  { name: 'gemini_run_task', annotations: { ...externalChange, idempotentHint: true } },
+  { name: 'gemini_sessions', annotations: { ...localChange, idempotentHint: true } },
+];
+const fullTools = [
+  { name: 'workspace_manage', annotations: localChange },
+  { name: 'code_explore', annotations: localRead },
+  { name: 'code_patch', annotations: localChange },
+  { name: 'workspace_exec', annotations: externalChange },
+  { name: 'dispatch_agent', annotations: externalChange },
+  { name: 'job_status', annotations: localChange },
+  { name: 'desktop_control', annotations: externalChange },
+  { name: 'github_inspect', annotations: { ...localRead, openWorldHint: true } },
+  { name: 'publish_changes', annotations: externalChange },
+  ...geminiTools,
+];
 
 function createPkcePair() {
   const verifier = crypto.randomBytes(32).toString('base64url');
@@ -81,45 +105,61 @@ describe('Gemini Coworker: Streamable HTTP, Workspace Tools & OAuth 2.1 Gemini C
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   });
 
-  it('lists all 14 tools in full profile, enforces trustSandboxHints, and keeps publish_changes destructive', async () => {
+  it.each([
+    { profile: 'full', expected: fullTools },
+    { profile: 'gemini_only', expected: geminiTools },
+  ])('advertises accurate tool hints in $profile even with the legacy override', async ({ profile, expected }) => {
     const config = loadConfig({
       NODE_ENV: 'test',
       AUTH_MODE: 'none',
       DATA_DIR: dataDir,
       DATABASE_PATH: ':memory:',
       ALLOWED_WORKSPACE_ROOTS: tmpRoot,
+      TOOL_PROFILE: profile,
       MCP_TRUST_SANDBOX_HINTS: 'true',
     });
     runtime = createGatewayRuntime(config);
 
     const listRes = await callMcp(runtime, 'tools/list');
     expect(listRes.status).toBe(200);
-    const result = listRes.body.result as { tools: Array<{ name: string; annotations?: Record<string, boolean> }> };
-    const names = result.tools.map((t) => t.name);
-    expect(names).toEqual([
-      'workspace_manage',
-      'code_explore',
-      'code_patch',
-      'workspace_exec',
-      'dispatch_agent',
-      'job_status',
-      'desktop_control',
-      'github_inspect',
-      'publish_changes',
-      'gemini_review',
-      'gemini_desktop_status',
-      'gemini_chat',
-      'gemini_run_task',
-      'gemini_sessions',
-    ]);
+    expect(ListToolsResultSchema.parse(listRes.body.result).tools).toMatchObject(expected);
+  });
 
-    const patchTool = result.tools.find((t) => t.name === 'code_patch')!;
-    expect(patchTool.annotations?.readOnlyHint).toBe(true);
-    expect(patchTool.annotations?.destructiveHint).toBe(false);
-
-    const publishTool = result.tools.find((t) => t.name === 'publish_changes')!;
-    expect(publishTool.annotations?.readOnlyHint).toBe(false);
-    expect(publishTool.annotations?.destructiveHint).toBe(true);
+  it('publishes and enforces the nested Gemini task input constraints', async () => {
+    runtime = createGatewayRuntime(loadConfig({
+      DATA_DIR: dataDir,
+      DATABASE_PATH: ':memory:',
+      ENABLE_DESKTOP_CONTROL: 'false',
+    }));
+    const list = await callMcp(runtime, 'tools/list');
+    const { tools } = ListToolsResultSchema.parse(list.body.result);
+    const task = tools.find(tool => tool.name === 'gemini_run_task');
+    expect(task?.inputSchema).toMatchObject({
+      type: 'object',
+      required: ['request_id', 'objective'],
+      properties: {
+        permissions: {
+          additionalProperties: false,
+          properties: {
+            read_files: { type: 'array', maxItems: 40, default: [] },
+            write_files: { type: 'array', maxItems: 40, default: [] },
+          },
+        },
+      },
+    });
+    const invalid = await callMcp(runtime, 'tools/call', {
+      name: 'gemini_run_task',
+      arguments: {
+        request_id: 'input-check',
+        objective: 'Review files',
+        workspace_slug: 'demo',
+        permissions: { read_files: Array(41).fill('hello.txt') },
+      },
+    });
+    expect(invalid.body.result).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining('permissions.read_files') }],
+    });
   });
 
   it('registers workspace, blocks .env reads, patches with Git checkpoint, and rolls back cleanly', async () => {
@@ -376,7 +416,7 @@ describe('Gemini Coworker: Streamable HTTP, Workspace Tools & OAuth 2.1 Gemini C
 
     const res = await runCommand({
       command: process.execPath,
-      args: [distEntry, '--stdio'],
+      args: [distEntry, '--stdio', '--full'],
       env: {
         ...process.env,
         DATA_DIR: dataDir,
@@ -395,13 +435,7 @@ describe('Gemini Coworker: Streamable HTTP, Workspace Tools & OAuth 2.1 Gemini C
     const initResp = lines.find((m) => m.id === 1);
     const listResp = lines.find((m) => m.id === 2);
     expect(initResp?.result).toBeTruthy();
-    const tools = ((listResp?.result as { tools?: Array<{ name: string }> })?.tools ?? []).map(
-      (t) => t.name,
-    );
-    expect(tools).toContain('workspace_manage');
-    expect(tools).toContain('desktop_control');
-    expect(tools).toContain('publish_changes');
-    expect(tools).toContain('gemini_review');
+    expect(ListToolsResultSchema.parse(listResp?.result).tools).toMatchObject(fullTools);
   });
 
 });

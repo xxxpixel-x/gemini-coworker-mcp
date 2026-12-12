@@ -9,7 +9,13 @@ export const desktopTurnFields = {
   request_id: requestIdSchema.optional().describe('Reuse this ID for retries. Supply it before a long request.'),
   session_id: z.string().regex(/^MCP-[A-Za-z0-9_-]{1,64}$/).optional().describe('Dedicated desktop chat returned by gemini_desktop_status.'),
 };
-export const desktopAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+// Text and files sent to Gemini cannot be recalled. Chat and review can omit request_id.
+export const desktopAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: true,
+};
 export function desktopGuard(ctx: McpToolContext, label: string) {
   return { label, scrubber: ctx.scrubber, artifactsDir: ctx.config.artifactsDir, maxBytes: ctx.config.inlineOutputMaxBytes };
 }
