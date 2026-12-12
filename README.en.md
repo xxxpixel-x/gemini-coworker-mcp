@@ -18,6 +18,10 @@ No API key needed. It uses the desktop app's existing sign-in.
 ![MCP](https://img.shields.io/badge/MCP-stdio%20%7C%20Streamable%20HTTP-6E56CF)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+[![Windows tests](https://github.com/xxxpixel-x/gemini-coworker-mcp/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/xxxpixel-x/gemini-coworker-mcp/actions/workflows/tests.yml)
+[![npm audit](https://github.com/xxxpixel-x/gemini-coworker-mcp/actions/workflows/npm-audit.yml/badge.svg?branch=main)](https://github.com/xxxpixel-x/gemini-coworker-mcp/actions/workflows/npm-audit.yml)
+[![M8ven Verified](https://m8ven.ai/badge/mcp/xxxpixel-x-gemini-coworker-mcp-suw9uj?variant=verified&v=b7cb19ea2c8b2b4987d50c93a76357a1)](https://m8ven.ai/mcp/xxxpixel-x-gemini-coworker-mcp-suw9uj?s=readme)
+
 </div>
 
 ---
@@ -132,12 +136,14 @@ Checking back and recovering:
 
 ## Quick start
 
+Already installed Gemini Coworker? See [Upgrading](#upgrading).
+
 ### 1. Install and build
 
 ```powershell
 git clone https://github.com/xxxpixel-x/gemini-coworker-mcp.git
 cd gemini-coworker-mcp
-npm install
+npm ci
 npm run build
 npm test
 ```
@@ -231,7 +237,16 @@ Once the host has the `request_id`, you can talk about other things. A while lat
 
 `--gemini-only` exposes 5 Gemini tools; `--full` (the default) adds 9 local development tools, for 14 in total.
 
-Every tool declares `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint` in `tools/list`. Tools that can cancel, delete, or overwrite are marked as potentially destructive even when they also support queries. The gateway ignores the legacy `MCP_TRUST_SANDBOX_HINTS` setting, so hosts may ask for confirmation more often. OAuth scope checks still apply to each requested action.
+`tools/list` returns four annotations for each tool. They cover every action the tool supports. A host may ask for confirmation when you check progress if the same tool can also cancel a job.
+
+| Annotation | What `true` means | Example |
+|---|---|---|
+| `readOnlyHint` | The tool only retrieves data | `code_explore` reads workspace files |
+| `destructiveHint` | An action can overwrite or delete data, cancel work, or send content that cannot be recalled | `gemini_sessions` can delete conversation history |
+| `idempotentHint` | Retrying with the same arguments has no additional side effects | `gemini_run_task` uses its required `request_id` to prevent duplicate dispatch |
+| `openWorldHint` | The tool can reach external services or arbitrary destinations | `github_inspect` queries external repositories and is also read-only |
+
+The host decides when to ask for confirmation. With OAuth enabled, the server checks scopes for the requested action. For example, `mcp:read` allows a status check. Cancellation requires `mcp:write` or `mcp:tools`.
 
 ### Gemini desktop tools
 
@@ -257,7 +272,7 @@ For the host agent to manage workspaces and to check and wrap up Gemini's change
 | `job_status` | Shows background job logs and progress; `cancel: true` kills the whole process tree |
 | `desktop_control` | System info, clipboard read/write, window list, notifications, opening targets; `run_powershell` is off by default |
 | `github_inspect` | Read-only queries for repositories, PRs, issues and workflow runs (results wrapped in an untrusted-data boundary) |
-| `publish_changes` | **The only external write gate**: commit and push, create PRs (draft by default), post comments; blocks direct pushes to `main`/`master` and sensitive files |
+| `publish_changes` | Commits and pushes, opens PRs (draft by default), or posts comments. It blocks direct pushes to `main`, `master`, and the repository's default branch |
 
 Built-in MCP prompts: `inspect_workspace` (get to know a project), `delegate_coding_task` (dispatch a local agent), `review_with_gemini` (have Gemini review the current diff).
 
@@ -281,6 +296,26 @@ Built-in MCP prompts: `inspect_workspace` (get to know a project), `delegate_cod
 4. Query `gemini_desktop_status`. When sign-in state cannot be determined it returns `unknown`.
 
 </details>
+
+## Upgrading
+
+If you cloned the repository and use `main`, save any local changes and wait for background tasks to finish. Stop all MCP servers running from this checkout. Keep your `.env` and the same `DATA_DIR` to retain your workspaces, conversation bindings, and task history.
+
+Run these commands from the repository root. Stop if any step fails.
+
+```powershell
+git switch main
+git pull --ff-only origin main
+npm ci
+npm run build
+npm test
+```
+
+The [dependency update](https://github.com/xxxpixel-x/gemini-coworker-mcp/commit/d7ba1074eb125ef385f9ca293527adf6fec540b6) upgraded [Zod](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) to 4.6.7 and [`@hono/node-server`](https://github.com/advisories/GHSA-rmxm-3fg6-px4f) to 2.1.11. `npm ci` installs the versions in the current [lockfile](package-lock.json).
+
+You can remove the obsolete `MCP_TRUST_SANDBOX_HINTS` setting. The gateway no longer labels write operations as read-only, so your host may ask for confirmation more often.
+
+After the tests pass, reconnect the stdio server in your MCP host or restart the HTTP server with `npm run start:http`. Call `gemini_desktop_status` to check that your bound conversation is available.
 
 ## Maintenance
 
@@ -333,11 +368,11 @@ Remote mode hands workspace read/write and command execution to remote clients. 
 
 - **Never switches the input desktop**: the separate desktop is opened without the `SWITCHDESKTOP` right, and the launcher never switches desktops.
 - **Never guesses the target**: messages go only to a bound conversation whose address hash matches; any change in conversation aborts the send.
-- **Gemini can only touch granted files**: the task loop checks every path, enforces read-before-write, the verification gate and the turn limit.
+- **File grants** apply to the task loop's `read` and `write` actions. The verification command runs as the current user and can access paths outside those lists.
 - **File boundaries**: workspace and attachment paths are confined to `ALLOWED_WORKSPACE_ROOTS`, with real-path resolution.
 - **Secret protection**: files and diffs are scrubbed locally before being sent to Gemini, patches are scanned for secrets before writing, and child-process environments are scrubbed.
 - **Untrusted-data boundary**: external content such as GitHub data is always returned inside a `<<<BEGIN_UNTRUSTED_DATA>>>` block.
-- **Single gate for external writes**: every GitHub write goes through `publish_changes`, which is always marked destructive so the host asks for confirmation.
+- **Publishing** through `publish_changes` always carries `destructiveHint: true`. Its branch checks apply only to that tool. Review commands and task instructions separately before authorizing `workspace_exec` or `dispatch_agent`.
 
 ## Known limitations
 
@@ -374,11 +409,15 @@ tests/                  Vitest tests
 
 ## Development
 
+On each push to `main`, GitHub Actions builds and tests the project on Windows and runs `npm audit` on the runtime and development dependencies in the lockfile. Click the tests or audit badge above to see the workflow runs. Desktop tests use a simulated adapter. Follow step 2 of the quick start to verify a real Gemini conversation.
+
 ```powershell
 npm run dev:stdio     # run stdio mode directly with tsx
 npm run dev:http      # run HTTP mode with tsx watch
 npm run typecheck
+npm run build         # The stdio test runs dist/index.js
 npm test
+npm audit --package-lock-only --audit-level=low
 ```
 
 To add a tool, call `registry.register({...})` under `src/mcp/tools/` and register it for the appropriate profile in `src/mcp/tools/index.ts`.

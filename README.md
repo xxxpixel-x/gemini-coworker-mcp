@@ -17,6 +17,9 @@ Claude Code、Codex、Antigravity 把任务交给**已登录的 Gemini for Windo
 ![Node](https://img.shields.io/badge/node-%3E%3D22.13-339933)
 ![MCP](https://img.shields.io/badge/MCP-stdio%20%7C%20Streamable%20HTTP-6E56CF)
 ![License](https://img.shields.io/badge/license-MIT-green)
+
+[![Windows 测试](https://github.com/xxxpixel-x/gemini-coworker-mcp/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/xxxpixel-x/gemini-coworker-mcp/actions/workflows/tests.yml)
+[![npm 依赖审计](https://github.com/xxxpixel-x/gemini-coworker-mcp/actions/workflows/npm-audit.yml/badge.svg?branch=main)](https://github.com/xxxpixel-x/gemini-coworker-mcp/actions/workflows/npm-audit.yml)
 [![M8ven Verified](https://m8ven.ai/badge/mcp/xxxpixel-x-gemini-coworker-mcp-suw9uj?variant=verified&v=b7cb19ea2c8b2b4987d50c93a76357a1)](https://m8ven.ai/mcp/xxxpixel-x-gemini-coworker-mcp-suw9uj?s=readme)
 
 </div>
@@ -133,12 +136,14 @@ Gemini 每轮只能回复下面四种动作之一：
 
 ## 快速开始
 
+已安装过 Gemini Coworker？请看[升级指南](#升级指南)。
+
 ### 1. 安装与构建
 
 ```powershell
 git clone https://github.com/xxxpixel-x/gemini-coworker-mcp.git
 cd gemini-coworker-mcp
-npm install
+npm ci
 npm run build
 npm test
 ```
@@ -232,7 +237,16 @@ claude mcp add gemini-desktop -e GEMINI_DESKTOP_MODE=isolated -e DATA_DIR=C:/pat
 
 `--gemini-only` 暴露 5 个 Gemini 工具；`--full`（默认）再加 9 个本机研发工具，共 14 个。
 
-每个工具都在 `tools/list` 中声明 `readOnlyHint`、`destructiveHint`、`idempotentHint` 和 `openWorldHint`。只要工具支持取消、删除或覆盖，就按可能造成破坏的写操作标注。旧配置 `MCP_TRUST_SANDBOX_HINTS` 已失效，宿主可能会增加确认提示。OAuth 权限仍按本次调用的具体操作检查。
+`tools/list` 为每个工具返回四项标注，涵盖它支持的全部操作。例如，`job_status` 也能取消任务，所以即使只查询进度，宿主也可能要求确认。
+
+| 标注 | 为 `true` 时的含义 | 示例 |
+|---|---|---|
+| `readOnlyHint` | 仅查询数据 | `code_explore` 读取工作区文件 |
+| `destructiveHint` | 可能覆盖或删除数据、取消任务，或发送无法撤回的消息 | `gemini_sessions` 可删除会话历史 |
+| `idempotentHint` | 用相同参数重试不会重复产生副作用 | `gemini_run_task` 用必填的 `request_id` 防止重复派发 |
+| `openWorldHint` | 可能访问外部服务或任意目标 | `github_inspect` 可以查询外部仓库，同时仍是只读工具 |
+
+是否弹出确认框由宿主决定。启用 OAuth 后，服务端仍按本次调用检查权限。例如，`mcp:read` 可以查询任务，取消任务则需要 `mcp:write` 或 `mcp:tools`。
 
 ### Gemini 桌面工具
 
@@ -258,7 +272,7 @@ claude mcp add gemini-desktop -e GEMINI_DESKTOP_MODE=isolated -e DATA_DIR=C:/pat
 | `job_status` | 查看后台任务日志和进度，`cancel: true` 时结束整个进程树 |
 | `desktop_control` | 系统信息、剪贴板读写、窗口列表、通知、打开目标；`run_powershell` 默认关闭 |
 | `github_inspect` | 只读查询仓库、PR、Issue、Workflow 运行（结果加不可信数据边界） |
-| `publish_changes` | **唯一的外部写入闸门**：提交推送、创建 PR（默认 draft）、发评论；拦截直推 `main`/`master` 和敏感文件 |
+| `publish_changes` | 提交并推送、创建 PR（默认草稿）或发表评论。该工具拦截直推 `main`、`master` 或仓库默认分支的请求 |
 
 内置 MCP Prompt：`inspect_workspace`（摸清项目）、`delegate_coding_task`（派发本机 Agent）、`review_with_gemini`（让 Gemini 评审当前 diff）。
 
@@ -282,6 +296,26 @@ claude mcp add gemini-desktop -e GEMINI_DESKTOP_MODE=isolated -e DATA_DIR=C:/pat
 4. 查询 `gemini_desktop_status`。登录状态无法判断时返回 `unknown`。
 
 </details>
+
+## 升级指南
+
+以下步骤适用于从 GitHub 克隆的 `main` 分支。先保存本地改动，等后台任务结束，再停止从这个目录启动的所有 MCP 服务。保留 `.env` 和原来的 `DATA_DIR`，以便继续使用已有的工作区、会话绑定和任务记录。
+
+在仓库根目录依次执行，任何一步失败都先停下来检查。
+
+```powershell
+git switch main
+git pull --ff-only origin main
+npm ci
+npm run build
+npm test
+```
+
+这次[依赖更新](https://github.com/xxxpixel-x/gemini-coworker-mcp/commit/d7ba1074eb125ef385f9ca293527adf6fec540b6)将 [Zod](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) 升至 4.6.7，将 [`@hono/node-server`](https://github.com/advisories/GHSA-rmxm-3fg6-px4f) 升至 2.1.11。`npm ci` 会按当前[锁文件](package-lock.json)安装依赖。
+
+旧配置 `MCP_TRUST_SANDBOX_HINTS` 已失效，可以移除。网关不再把写操作标为只读，宿主可能会增加确认提示。
+
+测试通过后，在 MCP 宿主里重新连接 stdio 服务，或用 `npm run start:http` 重启 HTTP 服务。调用 `gemini_desktop_status` 检查原会话是否可用。
 
 ## 日常维护
 
@@ -334,11 +368,11 @@ npm run start:http
 
 - **不切换输入桌面**：独立桌面以不含 `SWITCHDESKTOP` 的权限打开，启动器从不调用桌面切换。
 - **不猜测目标**：只向已绑定且地址哈希匹配的 Gemini 会话发送，会话变化即中止。
-- **Gemini 只能碰授权文件**：任务循环逐条校验路径、先读后写、验证门槛和轮数上限。
+- **任务文件授权**限制任务循环的 `read` 和 `write` 操作。验证命令以当前用户身份运行，文件清单不限制命令本身能访问的路径。
 - **文件边界**：工作区和附件路径都限制在 `ALLOWED_WORKSPACE_ROOTS` 内，并做真实路径解析。
 - **密钥保护**：文件和 diff 发给 Gemini 前在本地脱敏，补丁写入前扫描密钥，子进程环境变量脱敏。
 - **不可信数据边界**：来自 GitHub 等外部的内容一律包在 `<<<BEGIN_UNTRUSTED_DATA>>>` 块中返回。
-- **外部写入单一闸门**：所有 GitHub 写操作只能经 `publish_changes`，该工具始终标记为破坏性，宿主会要求确认。
+- **发布工具** `publish_changes` 始终声明 `destructiveHint: true`。它的分支检查只适用于该工具。授权 `workspace_exec` 或 `dispatch_agent` 前也要核对命令和任务内容。
 
 ## 已知限制
 
@@ -375,11 +409,15 @@ tests/                  Vitest 测试
 
 ## 开发
 
+每次推送到 `main` 后，GitHub Actions 会在 Windows 上构建并运行测试，同时用 `npm audit` 检查锁文件中的运行时依赖和开发依赖。点击页首的测试或审计徽章可查看运行记录。桌面交互测试使用模拟适配器，真实 Gemini 会话仍需按快速开始第 2 步验收。
+
 ```powershell
 npm run dev:stdio     # tsx 直接运行 stdio 模式
 npm run dev:http      # tsx watch 运行 HTTP 模式
 npm run typecheck
+npm run build         # stdio 测试需要最新的 dist/index.js
 npm test
+npm audit --package-lock-only --audit-level=low
 ```
 
 新增工具：在 `src/mcp/tools/` 下调用 `registry.register({...})`，并在 `src/mcp/tools/index.ts` 中按档位注册。
