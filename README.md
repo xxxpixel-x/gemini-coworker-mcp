@@ -17,6 +17,7 @@ Claude Code、Codex、Antigravity 把任务交给**已登录的 Gemini for Windo
 ![Node](https://img.shields.io/badge/node-%3E%3D22.13-339933)
 ![MCP](https://img.shields.io/badge/MCP-stdio%20%7C%20Streamable%20HTTP-6E56CF)
 ![License](https://img.shields.io/badge/license-MIT-green)
+[![M8ven Verified](https://m8ven.ai/badge/mcp/xxxpixel-x-gemini-coworker-mcp-suw9uj?variant=verified&v=b7cb19ea2c8b2b4987d50c93a76357a1)](https://m8ven.ai/mcp/xxxpixel-x-gemini-coworker-mcp-suw9uj?s=readme)
 
 </div>
 
