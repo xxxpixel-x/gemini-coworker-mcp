@@ -140,6 +140,8 @@ Already installed Gemini Coworker? See [Upgrading](#upgrading).
 
 ### 1. Install and build
 
+Use the commands below for a source checkout. If you have a trusted prebuilt package, follow [Windows installation and checks](INSTALL.windows.md) for the installed binding command and host paths.
+
 ```powershell
 git clone https://github.com/xxxpixel-x/gemini-coworker-mcp.git
 cd gemini-coworker-mcp

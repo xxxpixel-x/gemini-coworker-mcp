@@ -11,6 +11,16 @@
   "bin": {
     "gemini-coworker-mcp": "./dist/index.js"
   },
+  "files": [
+    "dist/**/*.js",
+    "native/gemini-uia.ps1",
+    "native/IsolatedDesktop.cs",
+    ".env.example",
+    "README.md",
+    "README.en.md",
+    "INSTALL.windows.md",
+    "LICENSE"
+  ],
   "scripts": {
     "dev:http": "tsx --env-file-if-exists=.env watch src/index.ts --http",
     "dev:stdio": "tsx --env-file-if-exists=.env src/index.ts --stdio",
@@ -20,7 +30,9 @@
     "start:stdio": "node --env-file-if-exists=.env dist/index.js --stdio",
     "desktop:bind": "node --env-file-if-exists=.env dist/desktopBind.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepack": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && npm run build",
+    "test:package": "node scripts/test-package.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

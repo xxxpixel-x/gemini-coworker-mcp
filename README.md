@@ -140,6 +140,8 @@ Gemini 每轮只能回复下面四种动作之一：
 
 ### 1. 安装与构建
 
+从源码安装请执行以下命令。如果已有可信的预编译包，请改用 [Windows 安装与验收](INSTALL.windows.md)，其中包含包安装后的绑定命令和宿主路径。
+
 ```powershell
 git clone https://github.com/xxxpixel-x/gemini-coworker-mcp.git
 cd gemini-coworker-mcp
